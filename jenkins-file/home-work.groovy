@@ -1,18 +1,20 @@
 @Library('shared-lib@master') _
 
-import org.cheatsetha.jenkins.ProjectTypScanner
-
 def projectScan = [:]
 
 pipeline {
     agent any
+
+    environment {
+        TELEGRAM_CHAT_ID = '957846526'
+    }
 
     stages {
         stage('Clone Code') {
             steps {
                 script {
                     env.CURRENT_STAGE = 'Clone Code'
-                    telegramNotify(
+                    telegramNotification(
                         credentialsId: 'telegram-bot-token',
                         message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER}"
                     )
@@ -25,12 +27,12 @@ pipeline {
             steps {
                 script {
                     env.CURRENT_STAGE = 'Identify Project Type'
-                    telegramNotify(
+                    telegramNotification(
                         credentialsId: 'telegram-bot-token',
                         message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER}"
                     )
 
-                    projectScan = new ProjectTypScanner(this).call('.')
+                    projectScan = porjectTypeScanner('.')
                     echo "Detected project: ${projectScan.projectType}"
                     echo "Frameworks: ${projectScan.frameworks}"
                     echo "Build tool: ${projectScan.buildTool}"
@@ -79,7 +81,7 @@ pipeline {
             steps {
                 script {
                     env.CURRENT_STAGE = 'SonarQube Analysis'
-                    telegramNotify(
+                    telegramNotification(
                         credentialsId: 'telegram-bot-token',
                         message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER} | ${projectScan.projectType}"
                     )
@@ -118,7 +120,7 @@ pipeline {
             steps {
                 script {
                     env.CURRENT_STAGE = 'Quality Gate'
-                    telegramNotify(
+                    telegramNotification(
                         credentialsId: 'telegram-bot-token',
                         message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER}"
                     )
@@ -135,7 +137,7 @@ pipeline {
             steps {
                 script {
                     env.CURRENT_STAGE = 'Build'
-                    telegramNotify(
+                    telegramNotification(
                         credentialsId: 'telegram-bot-token',
                         message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER} | ${projectScan.projectType}"
                     )
@@ -161,7 +163,7 @@ pipeline {
         //     steps {
         //         script {
         //             env.CURRENT_STAGE = 'Deploy'
-        //             telegramNotify(
+        //             telegramNotification(
         //                 credentialsId: 'telegram-bot-token',
         //                 message: "🚀 ${env.CURRENT_STAGE} started | ${env.JOB_NAME} #${env.BUILD_NUMBER}"
         //             )
@@ -177,7 +179,7 @@ pipeline {
     post {
         success {
             script {
-                telegramNotify(
+                telegramNotification(
                     credentialsId: 'telegram-bot-token',
                     message: "✅ Pipeline succeeded | ${env.JOB_NAME} #${env.BUILD_NUMBER} | ${env.BUILD_URL}"
                 )
@@ -185,7 +187,7 @@ pipeline {
         }
         failure {
             script {
-                telegramNotify(
+                telegramNotification(
                     credentialsId: 'telegram-bot-token',
                     message: "❌ Pipeline failed at '${env.CURRENT_STAGE ?: 'startup'}' | ${env.JOB_NAME} #${env.BUILD_NUMBER} | ${env.BUILD_URL}"
                 )
@@ -193,7 +195,7 @@ pipeline {
         }
         aborted {
             script {
-                telegramNotify(
+                telegramNotification(
                     credentialsId: 'telegram-bot-token',
                     message: "⏹ Pipeline aborted | ${env.JOB_NAME} #${env.BUILD_NUMBER} | ${env.BUILD_URL}"
                 )
