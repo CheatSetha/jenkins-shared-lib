@@ -11,7 +11,7 @@ def call(String rootDir = '.') {
     if (fileExists(packageJsonPath)) {
         String packageJson = readFile(file: packageJsonPath)
         if (hasReactDependency(packageJson)) {
-            String manager = detectPackageManager(root, packageJson)
+            String manager = detectPackageManager(root)
             components << [
                 projectType: 'react',
                 framework: 'React',
@@ -72,21 +72,26 @@ private Map springComponent(String root, String buildTool, String manifest) {
     ]
 }
 
-private String detectPackageManager(String root, String packageJson) {
-    def declared = packageJson =~ /(?m)["']packageManager["']\s*:\s*["'](npm|yarn|pnpm|bun)(?:@[^"']*)?["']/
-    if (declared.find()) return declared.group(1)
+private String detectPackageManager(String root) {
+    // Keep each path as a String when calling Jenkins' fileExists step.
+    List<String> found = []
+    String packageLock = projectPath(root, 'package-lock.json').toString()
+    String shrinkwrap = projectPath(root, 'npm-shrinkwrap.json').toString()
+    String yarnLock = projectPath(root, 'yarn.lock').toString()
+    String pnpmLock = projectPath(root, 'pnpm-lock.yaml').toString()
+    String bunLock = projectPath(root, 'bun.lock').toString()
+    String bunLockBinary = projectPath(root, 'bun.lockb').toString()
 
-    Map<String, String> lockFiles = [
-        'package-lock.json': 'npm',
-        'npm-shrinkwrap.json': 'npm',
-        'yarn.lock': 'yarn',
-        'pnpm-lock.yaml': 'pnpm',
-        'bun.lock': 'bun',
-        'bun.lockb': 'bun'
-    ]
-    List<String> found = lockFiles.findAll { fileName, manager ->
-        fileExists(projectPath(root, fileName))
-    }.values().toList().unique()
+    if (fileExists(packageLock) || fileExists(shrinkwrap)) {
+        found << 'npm'
+    }
+    if (fileExists(yarnLock)) found << 'yarn'
+    if (fileExists(pnpmLock)) found << 'pnpm'
+    if (fileExists(bunLock) || fileExists(bunLockBinary)) {
+        found << 'bun'
+    }
+
+    found = found.unique()
 
     if (found.size() > 1) return 'ambiguous'
     return found ? found[0] : 'npm'
